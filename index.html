@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard del Creador - LatamSwap</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-black text-green-400 font-sans min-h-screen p-6">
+
+  <!-- Encabezado -->
+  <header class="text-center mb-10">
+    <h1 class="text-4xl font-bold">🎛️ Dashboard del Creador</h1>
+    <p class="text-green-300">Gestión avanzada de tokens LatamSwap</p>
+  </header>
+
+  <!-- Wallet -->
+  <section class="text-center mb-6">
+    <button class="bg-green-500 text-black px-4 py-2 rounded hover:bg-green-400" onclick="connectWallet()">🔗 Conectar Wallet</button>
+    <p class="mt-2">Wallet: <span id="wallet-address">--</span></p>
+  </section>
+
+  <!-- Registrar Token -->
+  <section class="bg-gray-900 p-6 rounded-lg shadow mb-6">
+    <h2 class="text-xl mb-4">📥 Registrar nuevo token</h2>
+    <input id="symbol" type="text" placeholder="Símbolo (ej: USDT)" class="block bg-black text-green-300 border px-3 py-2 rounded w-full mb-2" />
+    <input id="address" type="text" placeholder="Dirección del token" class="block bg-black text-green-300 border px-3 py-2 rounded w-full mb-2" />
+    <input id="decimals" type="number" placeholder="Decimales (ej: 6)" class="block bg-black text-green-300 border px-3 py-2 rounded w-full mb-2" />
+    <button onclick="registerToken()" class="bg-green-500 text-black px-4 py-2 rounded hover:bg-green-400">Registrar</button>
+  </section>
+
+  <!-- Eliminar Token -->
+  <section class="bg-gray-900 p-6 rounded-lg shadow mb-6">
+    <h2 class="text-xl mb-4">❌ Eliminar token</h2>
+    <input id="remove-symbol" type="text" placeholder="Símbolo del token" class="block bg-black text-green-300 border px-3 py-2 rounded w-full mb-2" />
+    <button onclick="unregisterToken()" class="bg-green-500 text-black px-4 py-2 rounded hover:bg-green-400">Eliminar</button>
+  </section>
+
+  <!-- Recuperar Tokens -->
+  <section class="bg-gray-900 p-6 rounded-lg shadow mb-6">
+    <h2 class="text-xl mb-4">♻️ Recuperar tokens erróneos</h2>
+    <input id="recover-address" type="text" placeholder="Dirección del token" class="block bg-black text-green-300 border px-3 py-2 rounded w-full mb-2" />
+    <button onclick="recoverStrayTokens()" class="bg-green-500 text-black px-4 py-2 rounded hover:bg-green-400">Recuperar</button>
+  </section>
+
+  <!-- Consultar Balance -->
+  <section class="bg-gray-900 p-6 rounded-lg shadow mb-6">
+    <h2 class="text-xl mb-4">📊 Consultar balance</h2>
+    <input id="balance-symbol" type="text" placeholder="Símbolo del token" class="block bg-black text-green-300 border px-3 py-2 rounded w-full mb-2" />
+    <button onclick="getTokenBalance()" class="bg-green-500 text-black px-4 py-2 rounded hover:bg-green-400">Consultar</button>
+    <p class="mt-2 text-green-300">Balance: <span id="token-balance">--</span></p>
+  </section>
+
+  <!-- JavaScript -->
+  <script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js"></script>
+  <script>
+    const contractAddress = "0x1edc42d879469506ea39197ecba75eaaf3804a4f";
+    const contractABI = [
+      {
+        "inputs":[{"internalType":"string","name":"symbol","type":"string"},{"internalType":"address","name":"tokenAddress","type":"address"},{"internalType":"uint8","name":"decimals","type":"uint8"}],
+        "name":"registerToken",
+        "outputs":[],
+        "stateMutability":"nonpayable",
+        "type":"function"
+      },
+      {
+        "inputs":[{"internalType":"string","name":"symbol","type":"string"}],
+        "name":"unregisterToken",
+        "outputs":[],
+        "stateMutability":"nonpayable",
+        "type":"function"
+      },
+      {
+        "inputs":[{"internalType":"address","name":"tokenAddress","type":"address"}],
+        "name":"recoverStrayTokens",
+        "outputs":[],
+        "stateMutability":"nonpayable",
+        "type":"function"
+      },
+      {
+        "inputs":[{"internalType":"string","name":"symbol","type":"string"}],
+        "name":"getTokenBalance",
+        "outputs":[{"internalType":"uint256","name":"","type":"uint256"}],
+        "stateMutability":"view",
+        "type":"function"
+      }
+    ];
+
+    let provider, signer, latamContract;
+
+    async function connectWallet() {
+      if (window.ethereum) {
+        provider = new ethers.providers.Web3Provider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = provider.getSigner();
+        document.getElementById("wallet-address").textContent = await signer.getAddress();
+        latamContract = new ethers.Contract(contractAddress, contractABI, signer);
+      } else {
+        alert("Instala MetaMask para usar el dashboard.");
+      }
+    }
+
+    async function registerToken() {
+      try {
+        const symbol = document.getElementById("symbol").value;
+        const address = document.getElementById("address").value;
+        const decimals = parseInt(document.getElementById("decimals").value);
+        const tx = await latamContract.registerToken(symbol, address, decimals);
+        await tx.wait();
+        alert("✅ Token registrado");
+      } catch (e) {
+        console.error(e); alert("❌ Error registrando token");
+      }
+    }
+
+    async function unregisterToken() {
+      try {
+        const symbol = document.getElementById("remove-symbol").value;
+        const tx = await latamContract.unregisterToken(symbol);
+        await tx.wait();
+        alert("✅ Token eliminado");
+      } catch (e) {
+        console.error(e); alert("❌ Error eliminando token");
+      }
+    }
+
+    async function recoverStrayTokens() {
+      try {
+        const addr = document.getElementById("recover-address").value;
+        const tx = await latamContract.recoverStrayTokens(addr);
+        await tx.wait();
+        alert("✅ Tokens recuperados");
+      } catch (e) {
+        console.error(e); alert("❌ Error recuperando tokens");
+      }
+    }
+
+    async function getTokenBalance() {
+      try {
+        const symbol = document.getElementById("balance-symbol").value;
+        const balance = await latamContract.getTokenBalance(symbol);
+        document.getElementById("token-balance").textContent = ethers.utils.formatUnits(balance, 6); // ajusta decimales si cambia
+      } catch (e) {
+        console.error(e); alert("❌ Error consultando balance");
+      }
+    }
+  </script>
+</body>
+</html>
